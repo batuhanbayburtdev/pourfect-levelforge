@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+unity/Pourfect/Library/
+unity/Pourfect/Temp/
+unity/Pourfect/Obj/
+unity/Pourfect/Logs/
+unity/Pourfect/UserSettings/
+unity/Pourfect/Build/
+unity/Pourfect/Builds/
+unity/Pourfect/*.csproj
+unity/Pourfect/*.sln
+unity/Pourfect/*.apk
+unity/Pourfect/*.aab
+Thumbs.db

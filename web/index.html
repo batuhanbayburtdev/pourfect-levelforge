@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Pourfect - solver-verified sort puzzle</title>
+<style>
+  :root { --bg:#14161f; --panel:#1f2330; --ink:#eef0f7; --mute:#8a90a6; --acc:#ffd166; --ball:34px; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  #app { display:flex; flex-direction:column; height:100%; max-width:560px; margin:0 auto; padding:10px 12px 14px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  header h1 { font-size:17px; margin:0; letter-spacing:.3px; }
+  .pill { background:var(--panel); border-radius:999px; padding:6px 12px; font-size:13px; color:var(--mute); }
+  .pill b { color:var(--ink); }
+  #board { flex:1; display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:22px 14px; padding:8px 0; }
+  .tube { width:calc(var(--ball) + 12px); border:3px solid #3a4054; border-top:none; border-radius:0 0 18px 18px;
+    display:flex; flex-direction:column-reverse; justify-content:flex-start; align-items:center; padding:5px 0 5px;
+    gap:3px; transition:transform .15s; background:rgba(255,255,255,.03); cursor:pointer; }
+  .tube.sel { transform:translateY(-14px); border-color:var(--acc); }
+  .tube.done { border-color:#4ade80; }
+  .ball { width:var(--ball); height:var(--ball); border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:calc(var(--ball)*.42); color:rgba(0,0,0,.45); font-weight:700; box-shadow:inset 0 -4px 0 rgba(0,0,0,.18); }
+  footer { display:flex; gap:8px; justify-content:center; }
+  button { background:var(--panel); color:var(--ink); border:0; border-radius:12px; padding:12px 16px; font-size:15px; font-weight:600; }
+  button:active { transform:scale(.97); }
+  button:disabled { opacity:.35; }
+  button.primary { background:var(--acc); color:#222; }
+  #overlay { position:fixed; inset:0; background:rgba(10,12,18,.86); display:none; align-items:center; justify-content:center; padding:20px; }
+  #overlay.on { display:flex; }
+  .card { background:var(--panel); border-radius:20px; padding:22px; width:100%; max-width:420px; text-align:center; }
+  .card h2 { margin:0 0 6px; } .stars { font-size:34px; letter-spacing:4px; color:var(--acc); margin:6px 0 10px; }
+  .card p { color:var(--mute); margin:4px 0 16px; font-size:14px; }
+  #grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:14px; }
+  #grid button { padding:10px 0; font-size:14px; position:relative; }
+  #grid button small { display:block; font-size:10px; color:var(--acc); height:12px; }
+  #grid button.cur { outline:2px solid var(--acc); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Pourfect</h1>
+    <span class="pill">Level <b id="lvl">1</b></span>
+    <span class="pill">Moves <b id="mv">0</b> / par <b id="par">0</b></span>
+    <span class="pill">Diff <b id="diff">0</b></span>
+  </header>
+  <div id="board"></div>
+  <footer>
+    <button id="undo">Undo</button>
+    <button id="restart">Restart</button>
+    <button id="menu">Levels</button>
+  </footer>
+</div>
+<div id="overlay"><div class="card" id="card"></div></div>
+
+<script>
+const PACK = {"capacity":4,"levels":[{"tubes":[[1,1,1,0],[2],[2],[2,2],[0,0,0,1]],"colours":3,"empties":2,"fog":0,"par":5,"nodes":18,"branching":3.6,"bot_win":1.0,"difficulty":8.0,"seed":887825707,"id":1,"target":8.0},{"tubes":[[],[2,2,2,1],[1,0,1,0],[],[1,0,2,0]],"colours":3,"empties":2,"fog":0,"par":8,"nodes":12,"branching":3.62,"bot_win":1.0,"difficulty":9.5,"seed":452795162,"id":2,"target":9.8},{"tubes":[[2,2,2,0],[2,0],[1,1,1,0],[],[1,0]],"colours":3,"empties":2,"fog":0,"par":6,"nodes":55,"branching":4.83,"bot_win":1.0,"difficulty":11.8,"seed":162455407,"id":3,"target":11.6},{"tubes":[[2,0,1,3],[1,3],[3],[3],[0,0,0,1],[2,2,2,1]],"colours":4,"empties":2,"fog":0,"par":8,"nodes":71,"branching":5.38,"bot_win":1.0,"difficulty":14.1,"seed":658995368,"id":4,"target":13.4},{"tubes":[[3,3,3,0],[2,2,2,1],[1,0],[0,0],[4,4,2,1],[4,4,1,3]],"colours":5,"empties":1,"fog":0,"par":8,"nodes":35,"branching":2.5,"bot_win":0.683,"difficulty":28.1,"seed":239489168,"id":5,"target":27.2},{"tubes":[[],[2,0,0,2],[],[2,2,1,0],[1,1,0,1]],"colours":3,"empties":2,"fog":0,"par":7,"nodes":15,"branching":3.57,"bot_win":1.0,"difficulty":9.2,"seed":29580354,"id":6,"target":9.0},{"tubes":[[2,0,2,3],[1,0,0,2],[1,1,1,0],[3],[2,3],[3]],"colours":4,"empties":2,"fog":0,"par":10,"nodes":191,"branching":5.3,"bot_win":1.0,"difficulty":18.4,"seed":584494331,"id":7,"target":18.8},{"tubes":[[],[3,3,3,0],[3,2,1,0],[],[1,2,1,0],[2,2,1,0]],"colours":4,"empties":2,"fog":1,"par":11,"nodes":263,"branching":4.55,"bot_win":1.0,"difficulty":20.1,"seed":485702592,"id":8,"target":20.6},{"tubes":[[3,2,0,2],[],[3,3,2,0],[0],[1,3,0],[1,1,2,1]],"colours":4,"empties":2,"fog":0,"par":11,"nodes":260,"branching":5.18,"bot_win":0.983,"difficulty":20.9,"seed":342014228,"id":9,"target":22.3},{"tubes":[[2,2,4,5],[1,2,5,4],[3,3,0,1],[3,1,1,4],[2,5],[],[4,5],[0,0,0,3]],"colours":6,"empties":2,"fog":0,"par":14,"nodes":829,"branching":6.57,"bot_win":0.817,"difficulty":34.9,"seed":576168666,"id":10,"target":36.1},{"tubes":[[4,4,4,2],[3,2,1,0],[1],[3,3,0,1],[0,0,1],[2,4,2,3],[]],"colours":5,"empties":2,"fog":1,"par":11,"nodes":44,"branching":5.55,"bot_win":0.967,"difficulty":17.0,"seed":721723300,"id":11,"target":17.9},{"tubes":[[5,3,3,1],[4,4,4,2],[],[0,0,2,4],[5,0,5,3],[2,5,1],[1],[2,0,3,1]],"colours":6,"empties":2,"fog":0,"par":15,"nodes":795,"branching":5.67,"bot_win":1.0,"difficulty":26.5,"seed":568212944,"id":12,"target":27.7},{"tubes":[[2,5],[3,3,1,4],[1,4],[1,0,0,3],[4,4,2,5],[0,0,3],[1,5],[2,2,5]],"colours":6,"empties":2,"fog":0,"par":14,"nodes":900,"branching":3.93,"bot_win":0.95,"difficulty":28.5,"seed":490644740,"id":13,"target":29.5},{"tubes":[[0,0,1,5],[],[1,1,4,5],[],[4,4,2,3],[3,3,4,5],[2,2,3,5],[0,0,2,1]],"colours":6,"empties":2,"fog":1,"par":13,"nodes":144,"branching":6.54,"bot_win":0.783,"difficulty":31.0,"seed":233746572,"id":14,"target":31.3},{"tubes":[[],[6,5,3,0],[],[2,2,2,5],[2,4,0,3],[1,6,3,0],[1,1,1,4],[4,6,3,0],[5,5,6,4]],"colours":7,"empties":2,"fog":0,"par":18,"nodes":2445,"branching":7.78,"bot_win":0.75,"difficulty":44.5,"seed":12585985,"id":15,"target":45.1},{"tubes":[[4,4,4,2],[0,0,3],[3],[],[5,5,1,2],[2,1,2,5],[1,1,4,0],[5,3,0,3]],"colours":6,"empties":2,"fog":0,"par":14,"nodes":335,"branching":4.86,"bot_win":0.933,"difficulty":26.6,"seed":387308683,"id":16,"target":26.9},{"tubes":[[2,4,3],[1,2,1,4],[1,1,4,3],[2,2,0,3],[0,0,4],[],[0,3]],"colours":5,"empties":2,"fog":1,"par":14,"nodes":1238,"branching":6.0,"bot_win":0.8,"difficulty":36.8,"seed":934816272,"id":17,"target":36.7},{"tubes":[[5,5,4,0],[1,1,1,5],[6,6,6,3],[6,3,3,1],[2],[0,0,4,0],[2,2,2],[4,4,5,3]],"colours":7,"empties":1,"fog":0,"par":13,"nodes":80,"branching":1.92,"bot_win":0.567,"difficulty":40.3,"seed":23418862,"id":18,"target":38.5},{"tubes":[[4,4,4,0],[0,5,5,1],[2,2,2,4],[5,1,5,3],[],[1,2,1,0],[3,3,3,0]],"colours":6,"empties":1,"fog":0,"par":12,"nodes":39,"branching":2.0,"bot_win":0.5,"difficulty":40.8,"seed":339685769,"id":19,"target":40.3},{"tubes":[[1,1,1,2],[4,4,4,3],[5,5,0,2],[3,1,4],[2,2,3],[5,3],[0,0,0,5]],"colours":6,"empties":1,"fog":1,"par":10,"nodes":26,"branching":2.1,"bot_win":0.2,"difficulty":53.1,"seed":880473121,"id":20,"target":54.1},{"tubes":[[5,5,5,7],[6,6,2,3],[4,4,4,2],[6,6,1,4],[7,0,1],[2,2,5,3],[0,0,7,1],[3,3,1],[0,7],[]],"colours":8,"empties":2,"fog":0,"par":16,"nodes":1852,"branching":6.75,"bot_win":0.883,"difficulty":35.4,"seed":132830753,"id":21,"target":35.9},{"tubes":[[5,5,5,0],[4,0],[],[1,1,2,6],[2,2,2,5],[1,1,6,4],[4,0],[3,6,6,4],[3,3,3,0]],"colours":7,"empties":2,"fog":0,"par":14,"nodes":1186,"branching":6.07,"bot_win":0.617,"difficulty":45.9,"seed":269559464,"id":22,"target":45.7},{"tubes":[[5,5,6,1],[0,6,1],[5,2,2,5],[2,2,6,4],[7,7,6,4],[3,3,4,7],[3,3,4,1],[],[1],[0,0,0,7]],"colours":8,"empties":2,"fog":1,"par":18,"nodes":4141,"branching":7.11,"bot_win":0.767,"difficulty":45.1,"seed":956985887,"id":23,"target":47.4},{"tubes":[[],[8,8,5,1],[1,1,3,2],[4,4,4,2],[0,0,7,2],[5,5,5,1],[6],[7,0,3,6],[4,2,6],[3,3,7,6],[8,8,0,7]],"colours":9,"empties":2,"fog":0,"par":19,"nodes":4821,"branching":8.53,"bot_win":0.7,"difficulty":49.7,"seed":80655823,"id":24,"target":49.2},{"tubes":[[5,1,1,5],[4,4,4,0],[1,7,7,5],[4,3,3,8],[3,3,0,6],[7],[2,5,7],[0,0,6,2],[8,8,8,2],[6,6,1,2]],"colours":9,"empties":1,"fog":0,"par":17,"nodes":81,"branching":1.88,"bot_win":0.183,"difficulty":62.8,"seed":218685954,"id":25,"target":63.0},{"tubes":[[2,6,7,8],[6,4,0,1],[3,3,3,0],[4,4,1,7],[8],[0,7,7,3],[6,8],[5,2,2,0],[8],[1,1,4,6],[5,5,5,2]],"colours":9,"empties":2,"fog":1,"par":20,"nodes":1616,"branching":5.5,"bot_win":0.767,"difficulty":44.2,"seed":885359993,"id":26,"target":44.8},{"tubes":[[3,3,7,2],[0],[1,1,7,2],[6,6,1,4],[2,6,0,4],[5,5,5,3],[5,3,0,2],[4,4,0],[7,7,1,6]],"colours":8,"empties":1,"fog":0,"par":17,"nodes":57,"branching":1.94,"bot_win":0.25,"difficulty":58.5,"seed":861443743,"id":27,"target":54.6},{"tubes":[[2,5,6,4],[0,6,3,0],[7,7,4,0],[2,2,2,7],[1,1,4,3],[],[],[5,5,5,3],[6,6,0,3],[7,1,1,4]],"colours":8,"empties":2,"fog":0,"par":18,"nodes":2138,"branching":7.22,"bot_win":0.5,"difficulty":56.6,"seed":987743493,"id":28,"target":56.4},{"tubes":[[4,4,4,8],[6,6,1,0],[5,3,7],[7],[0,6,6,8],[5,5,3,7],[3,3,8,0],[1,1,0,7],[4,2,2,5],[2,2,8,1],[]],"colours":9,"empties":2,"fog":1,"par":20,"nodes":4907,"branching":6.05,"bot_win":0.517,"difficulty":59.7,"seed":559905371,"id":29,"target":58.2},{"tubes":[[8,8,8,7],[3,3,0,6],[6,5,4],[4],[7,7,7,1],[0,0,2,8],[2,5,0,4],[1,1,1,6],[2,3,3,5],[2,6,5,4]],"colours":9,"empties":1,"fog":0,"par":19,"nodes":227,"branching":2.42,"bot_win":0.067,"difficulty":73.1,"seed":935535790,"id":30,"target":72.0}]};
+const CAP = PACK.capacity, LEVELS = PACK.levels;
+const COLORS = ["#ef4444","#3b82f6","#22c55e","#f59e0b","#a855f7","#14b8a6","#ec4899","#94a3b8","#f97316","#84cc16"];
+const GLYPH = ["●","▲","■","◆","★","♥","✚","☾","✿","☀"];
+
+let idx = 0, tubes = [], hist = [], sel = -1, won = false;
+let best = {};
+try { best = JSON.parse(localStorage.getItem("pourfect-best") || "{}"); } catch (e) {}
+function saveBest() { try { localStorage.setItem("pourfect-best", JSON.stringify(best)); } catch (e) {} }
+
+const $ = id => document.getElementById(id);
+
+function topRun(t) {
+  if (!t.length) return [null, 0];
+  const c = t[t.length - 1]; let n = 1;
+  while (n < t.length && t[t.length - 1 - n] === c) n++;
+  return [c, n];
+}
+function canPour(i, j) {
+  if (i === j) return false;
+  const a = tubes[i], b = tubes[j];
+  if (!a.length || b.length >= CAP) return false;
+  const [c] = topRun(a);
+  return !b.length || b[b.length - 1] === c;
+}
+function pour(i, j) {
+  const [c, run] = topRun(tubes[i]);
+  const k = Math.min(run, CAP - tubes[j].length);
+  for (let n = 0; n < k; n++) { tubes[i].pop(); tubes[j].push(c); }
+}
+function solved() { return tubes.every(t => !t.length || (t.length === CAP && t.every(x => x === t[0]))); }
+
+function load(n) {
+  idx = Math.max(0, Math.min(n, LEVELS.length - 1));
+  const L = LEVELS[idx];
+  tubes = L.tubes.map(t => t.slice());
+  hist = []; sel = -1; won = false;
+  $("lvl").textContent = L.id; $("par").textContent = L.par; $("diff").textContent = Math.round(L.difficulty);
+  size(); render();
+}
+function size() {
+  const n = tubes.length, w = Math.min(window.innerWidth, 560) - 24;
+  const perRow = n <= 6 ? n : Math.ceil(n / 2);
+  const ball = Math.max(22, Math.min(40, Math.floor((w / perRow - 14 - 12) )));
+  document.documentElement.style.setProperty("--ball", ball + "px");
+}
+function render() {
+  const b = $("board"); b.innerHTML = "";
+  tubes.forEach((t, i) => {
+    const d = document.createElement("div");
+    d.className = "tube" + (i === sel ? " sel" : "") + (t.length === CAP && t.every(x => x === t[0]) ? " done" : "");
+    d.style.height = `calc(${CAP} * (var(--ball) + 3px) + 14px)`;
+    t.forEach(c => {
+      const e = document.createElement("div");
+      e.className = "ball"; e.style.background = COLORS[c]; e.textContent = GLYPH[c];
+      d.appendChild(e);
+    });
+    d.onclick = () => tap(i);
+    b.appendChild(d);
+  });
+  $("mv").textContent = hist.length;
+  $("undo").disabled = !hist.length;
+}
+function tap(i) {
+  if (won) return;
+  if (sel < 0) { if (tubes[i].length) { sel = i; render(); } return; }
+  if (sel === i) { sel = -1; render(); return; }
+  if (canPour(sel, i)) {
+    hist.push(tubes.map(t => t.slice()));
+    pour(sel, i); sel = -1; render();
+    if (solved()) win();
+  } else if (tubes[i].length) { sel = i; render(); } else { sel = -1; render(); }
+}
+function stars(m, par) { return m <= par ? 3 : m <= par + 3 ? 2 : 1; }
+function win() {
+  won = true;
+  const L = LEVELS[idx], m = hist.length, s = stars(m, L.par);
+  if (!best[L.id] || best[L.id].stars < s) best[L.id] = { stars: s, moves: m }; saveBest();
+  setTimeout(() => {
+    $("card").innerHTML = `<h2>Solved!</h2><div class="stars">${"★".repeat(s)}${"☆".repeat(3 - s)}</div>
+      <p>${m} moves (par ${L.par})</p>
+      <button class="primary" id="next">${idx < LEVELS.length - 1 ? "Next level" : "Level select"}</button>`;
+    $("overlay").classList.add("on");
+    $("next").onclick = () => { $("overlay").classList.remove("on"); idx < LEVELS.length - 1 ? load(idx + 1) : menu(); };
+  }, 350);
+}
+function menu() {
+  let h = `<h2>Levels</h2><p>Stars: par or better = 3</p><div id="grid">`;
+  LEVELS.forEach((L, i) => {
+    const b = best[L.id];
+    h += `<button data-i="${i}" class="${i === idx ? "cur" : ""}">${L.id}<small>${b ? "★".repeat(b.stars) : ""}</small></button>`;
+  });
+  h += `</div><button id="close">Close</button>`;
+  $("card").innerHTML = h; $("overlay").classList.add("on");
+  document.querySelectorAll("#grid button").forEach(bt => bt.onclick = () => { $("overlay").classList.remove("on"); load(+bt.dataset.i); });
+  $("close").onclick = () => $("overlay").classList.remove("on");
+}
+$("undo").onclick = () => { if (hist.length && !won) { tubes = hist.pop(); sel = -1; render(); } };
+$("restart").onclick = () => load(idx);
+$("menu").onclick = menu;
+window.addEventListener("resize", () => { size(); render(); });
+load(0);
+</script>
+</body>
+</html>
