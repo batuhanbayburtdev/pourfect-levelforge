@@ -46,4 +46,5 @@ Built with Claude as a pair-programmer: it wrote the first versions of the solve
 - No Unity project yet; the web build is the playable reference.
 
 ## Development notes
-I directed the game design and playtested the builds, and Claude wrote the code. The LevelForge tooling (A* solver, level generator, bot and difficulty curve) exists so level solvability and difficulty are checked by code instead of assumed.
+
+Built with Claude (Anthropic) as the main coding tool. I directed the game design and playtested the builds, and Claude wrote the code. The LevelForge tooling (A* solver, level generator, bot and difficulty curve) exists so level solvability and difficulty are checked by code instead of assumed.
