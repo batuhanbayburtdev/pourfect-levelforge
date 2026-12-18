@@ -44,3 +44,6 @@ Built with Claude as a pair-programmer: it wrote the first versions of the solve
 - Fog is only implemented in the Unity build and the bot; the web build plays fog levels as classic. Other mechanics (locked tubes, mixed capacities) need solver rule extensions.
 - Fog star slack (+3) is a guess; tune it against real play data.
 - No Unity project yet; the web build is the playable reference.
+
+## Development notes
+I directed the game design and playtested the builds, and Claude wrote the code. The LevelForge tooling (A* solver, level generator, bot and difficulty curve) exists so level solvability and difficulty are checked by code instead of assumed.
