@@ -3,7 +3,7 @@
 A small toolchain for generating, verifying and tuning puzzle levels, plus a playable mobile-web puzzle built on it.
 The point of the project is the **pipeline**, not the game: generate layout variants, prove solvability, estimate difficulty, and pick levels along a designed curve.
 
-**Play:** open `web/index.html` (single file, works offline, touch-friendly).
+**Play in the browser:** https://batuhanbayburtdev.github.io/pourfect-levelforge/ (single file, touch-friendly; also in `web/index.html`). The full version with fog levels, themes and sound is the Unity project in `unity/Pourfect`.
 
 ## The mechanic
 Colour-sort puzzle. Pour the top run of one tube onto another tube whose top colour matches (or is empty). Win when every tube is empty or full of one colour. Capacity 4, 3-10 colours, 1-2 empty tubes. Stars are awarded against the solver's optimal move count ("par").
