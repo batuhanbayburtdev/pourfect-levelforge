@@ -2,71 +2,221 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pourfect - solver-verified sort puzzle</title>
 <style>
-  :root { --bg:#14161f; --panel:#1f2330; --ink:#eef0f7; --mute:#8a90a6; --acc:#ffd166; --ball:34px; }
+  :root { --bg:#14161f; --panel:rgba(26,29,44,.74); --ink:#eef0f7; --mute:#9aa0b8; --acc:#ffd166; --ball:34px; --cap:4; --gap:3px; --pad:14px; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--ink);
     font-family:-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
-  #app { display:flex; flex-direction:column; height:100%; max-width:560px; margin:0 auto; padding:10px 12px 14px; }
-  header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  body.skin-ball { --gap:3px; --pad:14px; }
+  body.skin-liquid { --gap:0px; --pad:6px; }
+  body.skin-gem { --gap:2px; --pad:14px; }
+  #fx { position:fixed; inset:0; pointer-events:none;
+    background-image:radial-gradient(circle,rgba(255,255,255,.09) 0 3px,transparent 4px),radial-gradient(circle,rgba(255,255,255,.06) 0 6px,transparent 7px);
+    background-size:90px 130px,170px 210px; background-position:0 0,40px 60px; animation:drift 50s linear infinite; }
+  @keyframes drift { to { background-position:0 -260px,40px -150px; } }
+  #app { position:relative; z-index:1; display:flex; flex-direction:column; height:100%; max-width:560px; margin:0 auto;
+    padding:10px 12px calc(14px + env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:6px; }
   header h1 { font-size:17px; margin:0; letter-spacing:.3px; }
-  .pill { background:var(--panel); border-radius:999px; padding:6px 12px; font-size:13px; color:var(--mute); }
+  .pill { background:var(--panel); border-radius:999px; padding:6px 11px; font-size:13px; color:var(--mute); white-space:nowrap; }
   .pill b { color:var(--ink); }
+  #coinpill.bump { animation:bump .4s; }
+  @keyframes bump { 40% { transform:scale(1.2); } }
+  #sub { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--mute); padding:6px 4px 0; }
+  #sub b { color:var(--ink); }
+  button.link { background:none; padding:4px 6px; font-size:12px; color:var(--mute); border-radius:8px; }
   #board { flex:1; display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:22px 14px; padding:8px 0; }
-  .tube { width:calc(var(--ball) + 12px); border:3px solid #3a4054; border-top:none; border-radius:0 0 18px 18px;
-    display:flex; flex-direction:column-reverse; justify-content:flex-start; align-items:center; padding:5px 0 5px;
-    gap:3px; transition:transform .15s; background:rgba(255,255,255,.03); cursor:pointer; }
+  .tube { position:relative; width:calc(var(--ball) + 12px); height:calc(var(--cap) * (var(--ball) + var(--gap)) + var(--pad));
+    border:3px solid #3f4660; border-top:none; border-radius:0 0 18px 18px;
+    display:flex; flex-direction:column-reverse; justify-content:flex-start; align-items:center; padding:5px 0; gap:var(--gap);
+    transition:transform .16s, border-color .15s; background:rgba(255,255,255,.05); cursor:pointer; }
   .tube.sel { transform:translateY(-14px); border-color:var(--acc); }
-  .tube.done { border-color:#4ade80; }
+  .tube.done { border-color:#4ade80; box-shadow:0 0 14px rgba(74,222,128,.35); }
+  .tube.hs { border-color:#60a5fa; box-shadow:0 0 16px rgba(96,165,250,.6); }
+  .tube.hd { border-color:#60a5fa; border-style:dashed; }
+  .tube.shake { animation:shake .26s; }
+  .tube.pop { animation:pop .5s; }
+  @keyframes shake { 25% { transform:translateX(-5px); } 75% { transform:translateX(5px); } }
+  @keyframes pop { 40% { transform:scale(1.13); } }
   .ball { width:var(--ball); height:var(--ball); border-radius:50%; display:flex; align-items:center; justify-content:center;
-    font-size:calc(var(--ball)*.42); color:rgba(0,0,0,.45); font-weight:700; box-shadow:inset 0 -4px 0 rgba(0,0,0,.18); }
-  footer { display:flex; gap:8px; justify-content:center; }
-  button { background:var(--panel); color:var(--ink); border:0; border-radius:12px; padding:12px 16px; font-size:15px; font-weight:600; }
+    font-size:calc(var(--ball)*.42); color:rgba(0,0,0,.42); font-weight:700; box-shadow:inset 0 -4px 0 rgba(0,0,0,.18);
+    background-image:radial-gradient(circle at 34% 28%,rgba(255,255,255,.4),rgba(255,255,255,0) 46%); }
+  .fly { position:fixed; z-index:60; pointer-events:none; margin:0; }
+  .skin-liquid .tube { padding:0; overflow:hidden; border-radius:0 0 24px 24px; }
+  .skin-liquid .ball { width:100%; border-radius:0; box-shadow:none; color:rgba(0,0,0,.3);
+    background-image:linear-gradient(90deg,rgba(255,255,255,.3),rgba(255,255,255,0) 42%,rgba(0,0,0,.13)); }
+  .skin-liquid .ball:last-child { box-shadow:inset 0 4px 0 rgba(255,255,255,.38); }
+  .skin-gem .ball { border-radius:0; box-shadow:none; clip-path:polygon(24% 4%,76% 4%,100% 38%,50% 100%,0 38%);
+    background-image:linear-gradient(135deg,rgba(255,255,255,.55) 0 26%,rgba(255,255,255,0) 26% 54%,rgba(0,0,0,.22) 54%); }
+  .skin-liquid .fly { border-radius:50%; width:var(--ball); }
+  footer { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  button { background:var(--panel); color:var(--ink); border:0; border-radius:12px; padding:11px 8px; font-size:14px; font-weight:600; }
+  button small { display:block; font-size:11px; font-weight:500; color:var(--acc); }
   button:active { transform:scale(.97); }
-  button:disabled { opacity:.35; }
-  button.primary { background:var(--acc); color:#222; }
-  #overlay { position:fixed; inset:0; background:rgba(10,12,18,.86); display:none; align-items:center; justify-content:center; padding:20px; }
+  button:disabled { opacity:.38; }
+  button.primary { background:var(--acc); color:#222; padding:12px 18px; font-size:15px; }
+  #overlay { position:fixed; inset:0; z-index:80; background:rgba(8,10,16,.86); display:none; align-items:center; justify-content:center; padding:16px; }
   #overlay.on { display:flex; }
-  .card { background:var(--panel); border-radius:20px; padding:22px; width:100%; max-width:420px; text-align:center; }
-  .card h2 { margin:0 0 6px; } .stars { font-size:34px; letter-spacing:4px; color:var(--acc); margin:6px 0 10px; }
-  .card p { color:var(--mute); margin:4px 0 16px; font-size:14px; }
+  .card { background:#1f2330; border-radius:20px; padding:20px; width:100%; max-width:430px; max-height:90vh; overflow-y:auto; text-align:center; }
+  .card h2 { margin:0 0 6px; } .card h3 { margin:14px 0 8px; font-size:13px; color:var(--mute); text-align:left; letter-spacing:.4px; text-transform:uppercase; }
+  .stars { font-size:34px; letter-spacing:4px; color:var(--acc); margin:6px 0 10px; }
+  .card p { color:var(--mute); margin:4px 0 14px; font-size:14px; }
+  .reward { color:var(--acc); font-weight:700; font-size:18px; margin:0 0 14px; }
   #grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:14px; }
-  #grid button { padding:10px 0; font-size:14px; position:relative; }
-  #grid button small { display:block; font-size:10px; color:var(--acc); height:12px; }
+  #grid button { padding:10px 0; font-size:14px; background:#2b3042; }
+  #grid button small { height:12px; }
   #grid button.cur { outline:2px solid var(--acc); }
+  .items { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .item { background:#2b3042; display:flex; flex-direction:column; align-items:center; gap:5px; padding:10px 4px; font-size:12px; }
+  .item.eq { outline:2px solid var(--acc); }
+  .item small { color:var(--mute); }
+  .item.eq small { color:var(--acc); }
+  .pv { height:46px; display:flex; align-items:flex-end; justify-content:center; gap:4px; --ball:15px; --gap:0px; }
+  .pv.col { flex-direction:column-reverse; align-items:center; width:15px; gap:0; }
+  .pv.skinbox { --gap:0px; }
+  .dot { width:12px; height:12px; border-radius:50%; }
+  .sw { width:46px; height:46px; border-radius:10px; border:1px solid rgba(255,255,255,.15); }
+  #toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); z-index:90; background:#000c; color:#fff; padding:9px 16px;
+    border-radius:999px; font-size:13px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  #toast.on { opacity:1; }
+  @media (prefers-reduced-motion:reduce) { #fx { animation:none; } .tube { transition:none; } }
 </style>
 </head>
-<body>
+<body class="skin-ball">
+<div id="fx"></div>
 <div id="app">
   <header>
     <h1>Pourfect</h1>
-    <span class="pill">Level <b id="lvl">1</b></span>
-    <span class="pill">Moves <b id="mv">0</b> / par <b id="par">0</b></span>
-    <span class="pill">Diff <b id="diff">0</b></span>
+    <span class="pill">Lvl <b id="lvl">1</b></span>
+    <span class="pill">Moves <b id="mv">0</b>/<b id="par">0</b></span>
+    <span class="pill" id="coinpill">Coins <b id="coins">0</b></span>
   </header>
+  <div id="sub"><span>Difficulty <b id="diff">0</b></span><button class="link" id="snd">Sound: on</button></div>
   <div id="board"></div>
   <footer>
     <button id="undo">Undo</button>
+    <button id="hint">Hint<small id="hintc"></small></button>
+    <button id="tube">+ Tube<small id="tubec"></small></button>
     <button id="restart">Restart</button>
     <button id="menu">Levels</button>
+    <button id="store">Store</button>
   </footer>
 </div>
 <div id="overlay"><div class="card" id="card"></div></div>
+<div id="toast"></div>
 
 <script>
 const PACK = /*LEVELS_JSON*/null;
 const CAP = PACK.capacity, LEVELS = PACK.levels;
-const COLORS = ["#ef4444","#3b82f6","#22c55e","#f59e0b","#a855f7","#14b8a6","#ec4899","#94a3b8","#f97316","#84cc16"];
 const GLYPH = ["●","▲","■","◆","★","♥","✚","☾","✿","☀"];
+const HINT_COST = 15, TUBE_COST = 30, START_COINS = 20;
 
-let idx = 0, tubes = [], hist = [], sel = -1, won = false;
-let best = {};
-try { best = JSON.parse(localStorage.getItem("pourfect-best") || "{}"); } catch (e) {}
-function saveBest() { try { localStorage.setItem("pourfect-best", JSON.stringify(best)); } catch (e) {} }
+const SKINS = { ball:{name:"Classic balls", price:0}, liquid:{name:"Liquid", price:40}, gem:{name:"Gems", price:60} };
+const PALS = {
+  default:{name:"Default", price:0, c:["#ef4444","#3b82f6","#22c55e","#f59e0b","#a855f7","#14b8a6","#ec4899","#94a3b8","#f97316","#84cc16"]},
+  cb:{name:"Colour-blind", price:0, c:["#E69F00","#56B4E9","#009E73","#F0E442","#0072B2","#D55E00","#CC79A7","#999999","#44AA99","#882255"]},
+  pastel:{name:"Pastel", price:30, c:["#f4a6a6","#9cc5f4","#a3e0b5","#f7d794","#cdb4f0","#9ee0d6","#f4b6d2","#d5dbe5","#f7c29a","#cfe69a"]},
+  neon:{name:"Neon", price:40, c:["#ff2e63","#08d9d6","#39ff14","#ffe600","#bf00ff","#00ffd5","#ff00a8","#e0e0e0","#ff8a00","#9dff00"]}
+};
+const BGS = {
+  night:{name:"Night", price:0, css:"radial-gradient(circle at 50% 0%,#252d4a,#14161f 62%)"},
+  sunset:{name:"Sunset", price:30, css:"linear-gradient(#2a1745,#6b2d5c 55%,#b94f68)"},
+  forest:{name:"Forest", price:30, css:"linear-gradient(#0c1f18,#17402f 60%,#25604a)"},
+  ocean:{name:"Ocean", price:50, css:"linear-gradient(#071a30,#0b4a6e 60%,#12829c)"}
+};
 
+const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = id => document.getElementById(id);
+
+/* ---------- save data ---------- */
+let S = { coins:START_COINS, best:{}, sound:true,
+  owned:{ skin:["ball"], pal:["default","cb"], bg:["night"] }, sel:{ skin:"ball", pal:"default", bg:"night" } };
+try {
+  const raw = localStorage.getItem("pourfect-save");
+  if (raw) { const d = JSON.parse(raw); S = Object.assign(S, d); S.owned = Object.assign({skin:["ball"],pal:["default","cb"],bg:["night"]}, d.owned); S.sel = Object.assign({skin:"ball",pal:"default",bg:"night"}, d.sel); }
+  else { const old = JSON.parse(localStorage.getItem("pourfect-best") || "{}"); S.best = old; }
+} catch (e) {}
+function persist() { try { localStorage.setItem("pourfect-save", JSON.stringify(S)); } catch (e) {} }
+const best = () => S.best;
+const PAL = () => PALS[S.sel.pal].c;
+
+/* ---------- sound (WebAudio, no files) ---------- */
+let AC = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(f, d, type, v, slide, delay) {
+  if (!S.sound) return; const a = ac(); if (!a) return;
+  const t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v || .1, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + .03);
+}
+const sfx = {
+  pick() { tone(560, .07, "triangle", .1); },
+  pour(k) { for (let n = 0; n < k; n++) tone(300 + n * 70 + Math.random() * 40, .13, "sine", .12, 170, n * .075); },
+  bad() { tone(150, .16, "square", .06, -40); },
+  coin() { tone(880, .08, "triangle", .1); tone(1320, .15, "triangle", .1, 0, .08); },
+  done() { tone(784, .1, "sine", .1); tone(988, .2, "sine", .1, 0, .09); },
+  win() { [523, 659, 784, 1047].forEach((f, n) => tone(f, .24, "triangle", .12, 0, n * .11)); }
+};
+document.addEventListener("pointerdown", () => ac(), { once: true });
+
+/*SOLVER_START*/
+function canon(s) { return s.map(t => t.join("")).sort().join("|"); }
+function runsOf(s) { let r = 0; for (const t of s) for (let i = 0; i < t.length; i++) if (i === 0 || t[i] !== t[i - 1]) r++; return r; }
+function isSolvedS(s, cap) { return s.every(t => !t.length || (t.length === cap && t.every(x => x === t[0]))); }
+function legal(s, cap) {
+  const out = [], n = s.length;
+  for (let i = 0; i < n; i++) {
+    const a = s[i]; if (!a.length) continue;
+    const c = a[a.length - 1]; let run = 1; while (run < a.length && a[a.length - 1 - run] === c) run++;
+    if (a.length === cap && run === cap) continue;
+    for (let j = 0; j < n; j++) {
+      if (i === j) continue; const b = s[j]; if (b.length >= cap) continue;
+      if (b.length) { if (b[b.length - 1] !== c) continue; } else if (run === a.length) continue;
+      out.push([i, j]);
+    }
+  }
+  return out;
+}
+function applyS(s, i, j, cap) {
+  const a = s[i], b = s[j], c = a[a.length - 1]; let run = 1; while (run < a.length && a[a.length - 1 - run] === c) run++;
+  const k = Math.min(run, cap - b.length), r = s.slice();
+  r[i] = a.slice(0, a.length - k); r[j] = b.concat(Array(k).fill(c)); return r;
+}
+/* A*: heuristic runs - colours never overestimates (one pour merges at most one pair of runs), so the path is optimal.
+   Returns the list of [from, to] moves, [] if already solved, or null if the node cap is hit. */
+function solveFrom(start, cap, maxNodes) {
+  maxNodes = maxNodes || 60000;
+  if (isSolvedS(start, cap)) return [];
+  const colours = new Set([].concat(...start)).size, h = s => runsOf(s) - colours;
+  const heap = [], less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+  const push = e => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (less(heap[i], heap[p])) { [heap[i], heap[p]] = [heap[p], heap[i]]; i = p; } else break; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && less(heap[l], heap[m])) m = l; if (r < heap.length && less(heap[r], heap[m])) m = r; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } } return top; };
+  let cnt = 0, nodes = 0; const bestG = new Map([[canon(start), 0]]), parent = new Map();
+  push([h(start), cnt, 0, start]);
+  while (heap.length) {
+    const [, , g, s] = pop(), key = canon(s);
+    if (bestG.get(key) < g) continue;
+    if (isSolvedS(s, cap)) { const mv = []; let k = key; while (parent.has(k)) { const p = parent.get(k); mv.push(p[1]); k = p[0]; } return mv.reverse(); }
+    if (++nodes > maxNodes) return null;
+    for (const [i, j] of legal(s, cap)) {
+      const nx = applyS(s, i, j, cap), nk = canon(nx), ng = g + 1;
+      if (!bestG.has(nk) || ng < bestG.get(nk)) { bestG.set(nk, ng); parent.set(nk, [key, [i, j]]); push([ng + h(nx), ++cnt, ng, nx]); }
+    }
+  }
+  return null;
+}
+/*SOLVER_END*/
+
+/* ---------- game state ---------- */
+let idx = 0, tubes = [], hist = [], sel = -1, won = false, busy = false, hint = null, hintT = 0, usedTube = false;
 
 function topRun(t) {
   if (!t.length) return [null, 0];
@@ -86,66 +236,133 @@ function pour(i, j) {
   const k = Math.min(run, CAP - tubes[j].length);
   for (let n = 0; n < k; n++) { tubes[i].pop(); tubes[j].push(c); }
 }
-function solved() { return tubes.every(t => !t.length || (t.length === CAP && t.every(x => x === t[0]))); }
+const tubeDone = t => t.length === CAP && t.every(x => x === t[0]);
+function solved() { return tubes.every(t => !t.length || tubeDone(t)); }
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 1600); }
+function updCoins(bump) {
+  $("coins").textContent = S.coins;
+  $("hintc").textContent = HINT_COST + " coins"; $("tubec").textContent = usedTube ? "used" : TUBE_COST + " coins";
+  $("hint").disabled = won || busy; $("tube").disabled = won || busy || usedTube;
+  $("snd").textContent = "Sound: " + (S.sound ? "on" : "off");
+  if (bump && !RM) { const p = $("coinpill"); p.classList.remove("bump"); void p.offsetWidth; p.classList.add("bump"); }
+}
+function applyTheme() {
+  document.body.className = "skin-" + S.sel.skin;
+  document.body.style.background = BGS[S.sel.bg].css;
+}
 
 function load(n) {
   idx = Math.max(0, Math.min(n, LEVELS.length - 1));
   const L = LEVELS[idx];
   tubes = L.tubes.map(t => t.slice());
-  hist = []; sel = -1; won = false;
+  hist = []; sel = -1; won = false; busy = false; hint = null; usedTube = false;
+  document.querySelectorAll(".fly").forEach(e => e.remove());
   $("lvl").textContent = L.id; $("par").textContent = L.par; $("diff").textContent = Math.round(L.difficulty);
-  size(); render();
+  size(); render(); updCoins();
 }
 function size() {
   const n = tubes.length, w = Math.min(window.innerWidth, 560) - 24;
   const perRow = n <= 6 ? n : Math.ceil(n / 2);
-  const ball = Math.max(22, Math.min(40, Math.floor((w / perRow - 14 - 12) )));
+  const ball = Math.max(22, Math.min(40, Math.floor((w / perRow - 14 - 12))));
   document.documentElement.style.setProperty("--ball", ball + "px");
+  document.documentElement.style.setProperty("--cap", CAP);
 }
-function render() {
+function render(hide) {
   const b = $("board"); b.innerHTML = "";
+  const pal = PAL();
   tubes.forEach((t, i) => {
     const d = document.createElement("div");
-    d.className = "tube" + (i === sel ? " sel" : "") + (t.length === CAP && t.every(x => x === t[0]) ? " done" : "");
-    d.style.height = `calc(${CAP} * (var(--ball) + 3px) + 14px)`;
-    t.forEach(c => {
+    d.className = "tube" + (i === sel ? " sel" : "") + (tubeDone(t) ? " done" : "") + (hint && hint[0] === i ? " hs" : "") + (hint && hint[1] === i ? " hd" : "");
+    t.forEach((c, n) => {
       const e = document.createElement("div");
-      e.className = "ball"; e.style.background = COLORS[c]; e.textContent = GLYPH[c];
+      e.className = "ball"; e.style.backgroundColor = pal[c]; e.textContent = GLYPH[c];
+      if (hide && hide.t === i && n >= hide.from) e.style.visibility = "hidden";
       d.appendChild(e);
     });
     d.onclick = () => tap(i);
     b.appendChild(d);
   });
   $("mv").textContent = hist.length;
-  $("undo").disabled = !hist.length;
+  $("undo").disabled = !hist.length || busy;
 }
+function fx(i, cls) { const el = $("board").children[i]; if (el) { el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 600); } }
+
 function tap(i) {
-  if (won) return;
-  if (sel < 0) { if (tubes[i].length) { sel = i; render(); } return; }
+  if (won || busy) return;
+  if (hint) { hint = null; }
+  if (sel < 0) { if (tubes[i].length) { sel = i; sfx.pick(); render(); } return; }
   if (sel === i) { sel = -1; render(); return; }
-  if (canPour(sel, i)) {
-    hist.push(tubes.map(t => t.slice()));
-    pour(sel, i); sel = -1; render();
-    if (solved()) win();
-  } else if (tubes[i].length) { sel = i; render(); } else { sel = -1; render(); }
+  if (canPour(sel, i)) { doPour(sel, i); return; }
+  sfx.bad();
+  if (tubes[i].length) { sel = i; render(); } else { sel = -1; render(); }
+  fx(i, "shake");
 }
+
+function doPour(i, j) {
+  busy = true; updCoins();
+  const els = $("board").children, from = els[i];
+  const [c, run] = topRun(tubes[i]), k = Math.min(run, CAP - tubes[j].length), oldLen = tubes[j].length;
+  const srcR = [...from.children].slice(-k).reverse().map(e => e.getBoundingClientRect());
+  const dir = els[j].getBoundingClientRect().left > from.getBoundingClientRect().left ? 1 : -1;
+  if (!RM) from.style.transform = `translate(${dir * 10}px,-18px) rotate(${dir * 16}deg)`;
+  sfx.pour(k);
+  setTimeout(() => {
+    hist.push(tubes.map(t => t.slice())); pour(i, j); sel = -1; render({ t: j, from: oldLen });
+    const dest = [...$("board").children[j].children].slice(oldLen);
+    let pending = dest.length;
+    const fin = () => {
+      if (--pending > 0) return;
+      busy = false;
+      const jt = $("board").children[j];
+      if (jt && tubeDone(tubes[j])) { jt.classList.add("pop"); sfx.done(); }
+      $("undo").disabled = !hist.length || won; updCoins();
+      if (solved()) win();
+    };
+    dest.forEach((el, n) => {
+      if (RM) { el.style.visibility = "visible"; fin(); return; }
+      const to = el.getBoundingClientRect(), fr = srcR[n];
+      const cl = document.createElement("div");
+      cl.className = "ball fly"; cl.style.backgroundColor = PAL()[c]; cl.textContent = GLYPH[c];
+      cl.style.left = fr.left + "px"; cl.style.top = fr.top + "px"; cl.style.width = fr.width + "px"; cl.style.height = fr.height + "px";
+      document.body.appendChild(cl);
+      const dx = to.left - fr.left, dy = to.top - fr.top;
+      const an = cl.animate([
+        { transform: "translate(0,0)" },
+        { transform: `translate(${dx * .5}px,${Math.min(0, dy) - 46}px)`, offset: .5 },
+        { transform: `translate(${dx}px,${dy}px)` }
+      ], { duration: 330, delay: n * 75, easing: "ease-in-out", fill: "both" });
+      an.onfinish = () => { cl.remove(); el.style.visibility = "visible"; fin(); };
+    });
+  }, RM ? 0 : 150);
+}
+
 function stars(m, par) { return m <= par ? 3 : m <= par + 3 ? 2 : 1; }
 function win() {
   won = true;
-  const L = LEVELS[idx], m = hist.length, s = stars(m, L.par);
-  if (!best[L.id] || best[L.id].stars < s) best[L.id] = { stars: s, moves: m }; saveBest();
+  const L = LEVELS[idx], m = hist.length;
+  let s = stars(m, L.par); if (usedTube) s = Math.min(s, 2);
+  const prev = S.best[L.id];
+  const reward = !prev ? 10 + 5 * s : (s > prev.stars ? 5 * (s - prev.stars) : 2);
+  if (!prev || prev.stars < s) S.best[L.id] = { stars: s, moves: m };
+  S.coins += reward; persist(); updCoins(true); sfx.win();
   setTimeout(() => {
+    const last = idx >= LEVELS.length - 1;
     $("card").innerHTML = `<h2>Solved!</h2><div class="stars">${"★".repeat(s)}${"☆".repeat(3 - s)}</div>
-      <p>${m} moves (par ${L.par})</p>
-      <button class="primary" id="next">${idx < LEVELS.length - 1 ? "Next level" : "Level select"}</button>`;
+      <p>${m} moves (par ${L.par})${usedTube ? " - extra tube caps stars at 2" : ""}</p>
+      <div class="reward">+${reward} coins</div>
+      <button class="primary" id="next">${last ? "Level select" : "Next level"}</button>
+      <button id="shop" style="margin-left:6px">Store</button>`;
     $("overlay").classList.add("on");
-    $("next").onclick = () => { $("overlay").classList.remove("on"); idx < LEVELS.length - 1 ? load(idx + 1) : menu(); };
-  }, 350);
+    $("next").onclick = () => { $("overlay").classList.remove("on"); last ? menu() : load(idx + 1); };
+    $("shop").onclick = () => store(() => { $("overlay").classList.remove("on"); last ? menu() : load(idx + 1); }, "Next level");
+  }, 520);
 }
+
 function menu() {
   let h = `<h2>Levels</h2><p>Stars: par or better = 3</p><div id="grid">`;
   LEVELS.forEach((L, i) => {
-    const b = best[L.id];
+    const b = S.best[L.id];
     h += `<button data-i="${i}" class="${i === idx ? "cur" : ""}">${L.id}<small>${b ? "★".repeat(b.stars) : ""}</small></button>`;
   });
   h += `</div><button id="close">Close</button>`;
@@ -153,11 +370,62 @@ function menu() {
   document.querySelectorAll("#grid button").forEach(bt => bt.onclick = () => { $("overlay").classList.remove("on"); load(+bt.dataset.i); });
   $("close").onclick = () => $("overlay").classList.remove("on");
 }
-$("undo").onclick = () => { if (hist.length && !won) { tubes = hist.pop(); sel = -1; render(); } };
-$("restart").onclick = () => load(idx);
-$("menu").onclick = menu;
-window.addEventListener("resize", () => { size(); render(); });
-load(0);
+
+/* ---------- store ---------- */
+function preview(type, k) {
+  const pal = PAL();
+  if (type === "skin") return `<div class="pv skin-${k}${k === "liquid" ? " col" : ""}">${[0, 1, 2].map(n => `<div class="ball" style="background-color:${pal[n]}">${k === "liquid" ? "" : GLYPH[n]}</div>`).join("")}</div>`;
+  if (type === "pal") return `<div class="pv" style="gap:3px;flex-wrap:wrap;width:50px;align-content:center">${PALS[k].c.slice(0, 6).map(c => `<span class="dot" style="background:${c}"></span>`).join("")}</div>`;
+  return `<div class="sw" style="background:${BGS[k].css}"></div>`;
+}
+function store(back, backLabel) {
+  const TYPES = { skin: SKINS, pal: PALS, bg: BGS };
+  const sec = (title, type) => `<h3>${title}</h3><div class="items">` + Object.entries(TYPES[type]).map(([k, v]) => {
+    const owned = S.owned[type].includes(k), eq = S.sel[type] === k;
+    return `<button class="item${eq ? " eq" : ""}" data-t="${type}" data-k="${k}">${preview(type, k)}<span>${v.name}</span><small>${eq ? "Equipped" : owned ? "Owned" : v.price + " coins"}</small></button>`;
+  }).join("") + `</div>`;
+  $("card").innerHTML = `<h2>Store</h2><p>Coins: <b style="color:var(--ink)">${S.coins}</b> - earn them by solving levels</p>` +
+    sec("Pieces", "skin") + sec("Colours", "pal") + sec("Backgrounds", "bg") +
+    `<div style="margin-top:16px"><button class="primary" id="sclose">${backLabel || "Close"}</button></div>`;
+  $("overlay").classList.add("on");
+  document.querySelectorAll(".item").forEach(bt => bt.onclick = () => {
+    const t = bt.dataset.t, k = bt.dataset.k, price = TYPES[t][k].price;
+    if (!S.owned[t].includes(k)) {
+      if (S.coins < price) { sfx.bad(); toast("Not enough coins"); return; }
+      S.coins -= price; S.owned[t].push(k); sfx.coin();
+    }
+    S.sel[t] = k; persist(); applyTheme(); render(); updCoins(true); store(back, backLabel);
+  });
+  $("sclose").onclick = () => { $("overlay").classList.remove("on"); if (back) back(); };
+}
+
+/* ---------- boosters ---------- */
+function useHint() {
+  if (busy || won) return;
+  if (S.coins < HINT_COST) { sfx.bad(); toast("Hint costs " + HINT_COST + " coins"); return; }
+  const path = solveFrom(tubes.map(t => t.slice()), CAP);
+  if (!path || !path.length) { toast("No hint found"); return; }
+  S.coins -= HINT_COST; persist(); hint = path[0]; sel = -1; render(); updCoins(true); sfx.coin();
+  clearTimeout(hintT); hintT = setTimeout(() => { hint = null; if (!busy) render(); }, 3500);
+}
+function addTube() {
+  if (busy || won || usedTube) return;
+  if (S.coins < TUBE_COST) { sfx.bad(); toast("Extra tube costs " + TUBE_COST + " coins"); return; }
+  S.coins -= TUBE_COST; persist(); usedTube = true; tubes.push([]); sel = -1; hint = null;
+  size(); render(); updCoins(true); sfx.coin(); toast("Extra tube added (stars capped at 2)");
+}
+
+$("undo").onclick = () => { if (hist.length && !won && !busy) { tubes = hist.pop(); sel = -1; hint = null; render(); updCoins(); } };
+$("restart").onclick = () => { if (!busy) load(idx); };
+$("menu").onclick = () => { if (!busy) menu(); };
+$("store").onclick = () => { if (!busy) store(); };
+$("hint").onclick = useHint;
+$("tube").onclick = addTube;
+$("snd").onclick = () => { S.sound = !S.sound; persist(); updCoins(); if (S.sound) sfx.pick(); };
+window.addEventListener("resize", () => { size(); if (!busy) render(); });
+applyTheme();
+let startIdx = 0; while (startIdx < LEVELS.length - 1 && S.best[LEVELS[startIdx].id]) startIdx++;
+load(startIdx);
 </script>
 </body>
 </html>
